@@ -53,7 +53,7 @@
 		"directory": "@sosocio/eslint-config"
 	},
 	"devDependencies": {
-		"@babel/core": "^7.29.0",
+		"@babel/core": "^7.29.6",
 		"@babel/eslint-parser": "^7.28.6",
 		"@types/node": "^24.12.2",
 		"eslint": "^9.39.4",
