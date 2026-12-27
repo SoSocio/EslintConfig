@@ -4,12 +4,9 @@ parameters:
   image-name:
     type: string
     default: eslint-config
-  working-directory:
-    type: string
-    default: workspace
 
 orbs:
-  circleci-pipeline-orbs: sosocio/circleci-pipeline-orbs@2.6.0
+  circleci-pipeline-orbs: sosocio/circleci-pipeline-orbs@3.1.0
 
 filters: &filters
   branches:
@@ -35,7 +32,6 @@ commands:
     steps:
       - circleci-pipeline-orbs/pre-run-docker-image-steps:
           image-name: <<pipeline.parameters.image-name>>
-          working-directory: <<pipeline.parameters.working-directory>>
       - circleci-pipeline-orbs/export-ci-env-variables
       - run:
           name: Build and Publish Package
@@ -59,15 +55,17 @@ jobs:
           docker_layer_caching: true
       - circleci-pipeline-orbs/build-docker-image:
           image-name: <<pipeline.parameters.image-name>>
+      # Delete this repo's old workflow tags before pushing, so the Docker Hub
+      # repository doesn't fill up (needs DOCKERHUB_CLEANUP_TOKEN)
+      - circleci-pipeline-orbs/cleanup-dockerhub-images:
+          image-name: <<pipeline.parameters.image-name>>
       - circleci-pipeline-orbs/export-ci-env-variables
       - circleci-pipeline-orbs/run-docker-container:
           image-name: <<pipeline.parameters.image-name>>
-      - circleci-pipeline-orbs/export-docker-image:
+      # Push the image to the workflow tag on Docker Hub, which the publish jobs
+      # pull, instead of saving it as a tar in the workspace
+      - circleci-pipeline-orbs/push-workflow-image:
           image-name: <<pipeline.parameters.image-name>>
-      - persist_to_workspace:
-          root: .
-          paths:
-            - docker-image
 
   build-and-test-publish:
     executor:
@@ -109,9 +107,14 @@ workflows:
       - setup:
           context:
             - github-read-access
+            - docker-hub-creds
+            # DOCKERHUB_CLEANUP_TOKEN (Read, Write, Delete scope) for the tag
+            # cleanup. Attached to setup only, the one job that deletes tags.
+            - docker-hub-cleanup
       - build-and-test-publish:
           context:
             - github-packages
+            - docker-hub-creds
           requires:
             - setup
 
@@ -121,6 +124,10 @@ workflows:
           filters: *filters
           context:
             - github-packages
+            - docker-hub-creds
+            # DOCKERHUB_CLEANUP_TOKEN (Read, Write, Delete scope) for the tag
+            # cleanup. Attached to setup only, the one job that deletes tags.
+            - docker-hub-cleanup
       - request-publish-package:
           filters: *filters
           type: approval
@@ -130,17 +137,20 @@ workflows:
           filters: *filters
           context:
             - github-packages
+            - docker-hub-creds
           requires:
             - request-publish-package
       - publish-frontend:
           filters: *filters
           context:
             - github-packages
+            - docker-hub-creds
           requires:
             - publish-base
       - publish-backend:
           filters: *filters
           context:
             - github-packages
+            - docker-hub-creds
           requires:
             - publish-base

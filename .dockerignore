@@ -1,0 +1,14 @@
+.git
+.github
+.husky
+.vscode
+.devcontainer
+.DS_Store
+**/.DS_Store
+.env
+.npmrc
+.ci.env
+coverage
+.nyc_output
+reports
+*.log
